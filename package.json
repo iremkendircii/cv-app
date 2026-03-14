@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "expo-camera": "^55.0.9",
+    "expo-media-library": "^55.0.9"
+  }
+}

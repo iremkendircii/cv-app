@@ -1,0 +1,470 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    String    @id @default(uuid())
+  email                 String    @unique
+  passwordHash          String
+  role                  String    // job_seeker, employer, admin
+  emailVerified         Boolean   @default(false)
+  emailVerificationToken String?
+  emailVerificationExpires DateTime?
+  passwordResetToken    String?
+  passwordResetExpires  DateTime?
+  isActive              Boolean   @default(true)
+  lastLogin             DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  profile               UserProfile?
+  companyProfile        CompanyProfile?
+  videoCVs              VideoCV[]
+  applications          Application[]
+  refreshTokens         RefreshToken[]
+  userSkills            UserSkill[]
+  workExperiences       WorkExperience[]
+  educations            Education[]
+  jobs                  Job[]
+  cvAnalyses            CvAnalysis[]
+  videoAnalyses         VideoAnalysis[]
+  jobMatches            JobMatch[]
+  testResults           TestResult[]
+  interviewSessions     InterviewSession[]
+  careerRecommendations CareerRecommendation[]
+
+  @@index([email])
+  @@index([role])
+  @@index([isActive])
+  @@map("users")
+}
+
+model UserProfile {
+  id                    String    @id @default(uuid())
+  userId                String    @unique
+  firstName             String?
+  lastName              String?
+  phone                 String?
+  location              String?
+  city                  String?
+  country               String?
+  profilePictureUrl     String?
+  bio                   String?
+  linkedinUrl           String?
+  portfolioUrl          String?
+  githubUrl             String?
+  websiteUrl            String?
+  hasCompletedOnboarding Boolean  @default(false)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([location])
+  @@map("user_profiles")
+}
+
+model CompanyProfile {
+  id                    String    @id @default(uuid())
+  userId                String    @unique
+  companyName           String
+  companySize            String?
+  industry              String?
+  websiteUrl            String?
+  logoUrl               String?
+  description            String?
+  location              String?
+  city                  String?
+  country               String?
+  verified              Boolean   @default(false)
+  verificationDocuments Json?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobs                  Job[]
+
+  @@index([userId])
+  @@index([verified])
+  @@map("company_profiles")
+}
+
+model VideoCV {
+  id                    String    @id @default(uuid())
+  userId                String
+  title                 String?
+  videoUrl              String
+  thumbnailUrl          String?
+  durationSeconds       Int?
+  fileSizeBytes         BigInt?
+  mimeType              String?
+  status                String    @default("processing") // processing, ready, failed
+  isPrimary             Boolean   @default(false)
+  visibility            String    @default("public") // public, private, employers_only
+  metadata              Json?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([isPrimary])
+  @@map("video_cvs")
+}
+
+model Skill {
+  id                    String    @id @default(uuid())
+  name                  String    @unique
+  displayName           String
+  category              String?
+  parentSkillId         String?
+  aliases               Json?
+  relatedSkills         String[]
+  popularityScore       Decimal?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  userSkills            UserSkill[]
+  jobSkills             JobSkill[]
+
+  @@index([name])
+  @@index([category])
+  @@map("skills")
+}
+
+model UserSkill {
+  id                    String    @id @default(uuid())
+  userId                String
+  skillId               String
+  proficiencyLevel      String? // beginner, intermediate, advanced, expert
+  yearsOfExperience     Int?
+  createdAt             DateTime  @default(now())
+
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill                 Skill     @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, skillId])
+  @@index([userId])
+  @@index([skillId])
+  @@map("user_skills")
+}
+
+model WorkExperience {
+  id                    String    @id @default(uuid())
+  userId                String
+  companyName           String
+  jobTitle              String
+  description           String?
+  startDate             DateTime
+  endDate               DateTime?
+  isCurrent             Boolean   @default(false)
+  location              String?
+  employmentType        String? // full_time, part_time, contract, etc.
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([startDate, endDate])
+  @@map("work_experiences")
+}
+
+model Education {
+  id                    String    @id @default(uuid())
+  userId                String
+  institutionName       String
+  degree                String?
+  fieldOfStudy          String?
+  startDate             DateTime?
+  endDate               DateTime?
+  grade                 String?
+  description           String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("educations")
+}
+
+model Job {
+  id                    String    @id @default(uuid())
+  employerId            String
+  companyId             String?
+  title                 String
+  description            String
+  requirements          String?
+  responsibilities      String?
+  benefits              String?
+  jobType               String // full_time, part_time, contract, etc.
+  locationType          String? // remote, hybrid, onsite
+  location              String?
+  city                  String?
+  country               String?
+  salaryMin             Int?
+  salaryMax             Int?
+  salaryCurrency        String    @default("USD")
+  salaryPeriod          String? // hourly, monthly, yearly
+  experienceLevel       String? // entry, mid, senior, executive
+  status                String    @default("draft") // draft, active, paused, closed
+  videoUrl              String?
+  applicationDeadline   DateTime?
+  viewsCount            Int       @default(0)
+  applicationsCount     Int       @default(0)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  publishedAt           DateTime?
+
+  employer              User      @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  company               CompanyProfile? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  applications          Application[]
+  jobSkills             JobSkill[]
+  matches               JobMatch[]
+
+  @@index([employerId])
+  @@index([status])
+  @@index([locationType, city, country])
+  @@index([salaryMin, salaryMax])
+  @@index([jobType])
+  @@index([experienceLevel])
+  @@map("jobs")
+}
+
+model JobSkill {
+  id                    String    @id @default(uuid())
+  jobId                 String
+  skillId               String
+  isRequired            Boolean   @default(false)
+  createdAt             DateTime  @default(now())
+
+  job                   Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  skill                 Skill     @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, skillId])
+  @@index([jobId])
+  @@index([skillId])
+  @@map("job_skills")
+}
+
+model Application {
+  id                    String    @id @default(uuid())
+  jobId                 String
+  applicantId           String
+  videoCvId             String?
+  customVideoUrl        String?
+  coverLetter           String?
+  resumeUrl              String?
+  status                String    @default("pending") // pending, viewed, shortlisted, interview, offer, rejected
+  aiMatchScore          Decimal?
+  aiInsights            Json?
+  viewedAt              DateTime?
+  shortlistedAt         DateTime?
+  rejectedAt            DateTime?
+  rejectionReason       String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  job                   Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  applicant             User      @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, applicantId])
+  @@index([jobId])
+  @@index([applicantId])
+  @@index([status])
+  @@index([aiMatchScore])
+  @@map("applications")
+}
+
+model RefreshToken {
+  id                    String    @id @default(uuid())
+  userId                String
+  token                 String
+  expiresAt             DateTime
+  isRevoked             Boolean   @default(false)
+  revokedAt             DateTime?
+  createdAt             DateTime  @default(now())
+
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model CvAnalysis {
+  id            String    @id @default(uuid())
+  userId        String
+  source        String    // profile, uploaded_resume, video_cv, etc.
+  score         Int       // 0-100
+  strengths     Json?
+  weaknesses    Json?
+  missingSkills Json?
+  suggestions   Json?
+  createdAt     DateTime  @default(now())
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("cv_analyses")
+}
+
+model VideoAnalysis {
+  id                     String    @id @default(uuid())
+  userId                 String
+  videoFileName          String
+  videoPath              String?
+  confidenceScore        Decimal   @default(0.0)
+  clarityScore           Decimal   @default(0.0)
+  confidenceAnalysis     String?   // JSON stringified confidence metrics
+  clarityAnalysis        String?   // JSON stringified clarity metrics
+  keywordAnalysis        String?   // JSON stringified keywords extracted
+  transcriptText         String?   // Transcript of video (from Whisper AI)
+  overallFeedback        String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  user                   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("video_analyses")
+}
+
+model JobMatch {
+  id            String    @id @default(uuid())
+  jobId         String
+  userId        String
+  score         Int       // 0-100
+  matchedSkills Json?
+  missingSkills Json?
+  explanation   String?
+  createdAt     DateTime  @default(now())
+
+  job           Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+  @@index([userId])
+  @@map("job_matches")
+}
+
+model Test {
+  id          String         @id @default(uuid())
+  slug        String         @unique
+  name        String
+  category    String
+  difficulty  String?
+  createdAt   DateTime       @default(now())
+
+  questions   TestQuestion[]
+  results     TestResult[]
+
+  @@map("tests")
+}
+
+model TestQuestion {
+  id          String    @id @default(uuid())
+  testId      String
+  text        String
+  options     Json?
+  answer      Json
+  points      Int       @default(1)
+
+  test        Test      @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  @@index([testId])
+  @@map("test_questions")
+}
+
+model TestResult {
+  id          String    @id @default(uuid())
+  testId      String
+  userId      String
+  score       Int
+  maxScore    Int
+  passed      Boolean
+  createdAt   DateTime  @default(now())
+
+  test        Test      @relation(fields: [testId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([testId])
+  @@index([userId])
+  @@map("test_results")
+}
+
+model InterviewSession {
+  id            String    @id @default(uuid())
+  userId        String
+  jobTitle      String
+  status        String    @default("in_progress") // in_progress, completed
+  overallScore  Int?
+  feedback      String?
+  createdAt     DateTime  @default(now())
+
+  user          User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  questions     InterviewQuestion[]
+  answers       InterviewAnswer[]
+
+  @@index([userId])
+  @@map("interview_sessions")
+}
+
+model InterviewQuestion {
+  id          String    @id @default(uuid())
+  sessionId   String
+  text        String
+  category    String?
+  createdAt   DateTime  @default(now())
+
+  session     InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  answers     InterviewAnswer[]
+
+  @@index([sessionId])
+  @@map("interview_questions")
+}
+
+model InterviewAnswer {
+  id           String    @id @default(uuid())
+  sessionId    String
+  questionId   String
+  answerText   String
+  aiFeedback   String?
+  aiScore      Int?
+  createdAt    DateTime  @default(now())
+
+  session      InterviewSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question     InterviewQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([questionId])
+  @@map("interview_answers")
+}
+
+model CareerRecommendation {
+  id              String    @id @default(uuid())
+  userId          String
+  currentLevel    String?
+  targetLevel     String?
+  recommendedSkills Json?
+  estimatedMonths Int?
+  createdAt       DateTime  @default(now())
+
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("career_recommendations")
+}
+
